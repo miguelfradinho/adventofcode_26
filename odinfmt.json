@@ -1,0 +1,8 @@
+{
+    "$schema": "https://raw.githubusercontent.com/DanielGavin/ols/master/misc/odinfmt.schema.json",
+    "indent_cases": true,
+    "spaces_around_colons": true,
+    "space_single_line_blocks": true,
+    "brace_style": "Allman",
+    "tabs": false
+}
