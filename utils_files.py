@@ -107,6 +107,6 @@ def download_input(day : int, year: int) -> str:
     print("Download succesful, caching it")
     with open(cached_file_path, "w", encoding="utf-8") as caching:
         print(f"Caching 'day {day} - {year}'")
-        caching.write(r.text)
+        caching.write(r.text.strip())
 
     return r.text
