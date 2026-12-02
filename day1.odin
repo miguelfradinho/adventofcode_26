@@ -76,7 +76,7 @@ find_max_min_by_value :: proc(d : map[string]int) -> (string, string)
             curr_max = i
             curr_max_count = d[i]
         }
-        else if(d[i] < curr_min_count){
+        if(d[i] < curr_min_count){
             curr_min = i
             curr_min_count = d[i]
         }
