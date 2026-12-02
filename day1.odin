@@ -76,7 +76,7 @@ find_max_min_by_value :: proc(d : map[string]int) -> (string, string)
             curr_max = i
             curr_max_count = d[i]
         }
-        if(d[i] < curr_min_count){
+        else if(d[i] < curr_min_count){
             curr_min = i
             curr_min_count = d[i]
         }
@@ -90,6 +90,10 @@ part_one_two :: proc(lines_input : []string) -> (int, int)
     le_counts := make(map[string]int)
 
     for i in lines_input {
+        // pain and suffering
+        if i == "" {
+            continue
+        }
         // bless odin 0 initialization
         le_counts[i] = le_counts[i] + 1
         curr_count := le_counts[i]
@@ -103,7 +107,6 @@ part_one_two :: proc(lines_input : []string) -> (int, int)
         // implies allocating the int from the string
         top_x[id], _ = strconv.parse_int(strings.clone(le_max))
         bot_x[id], _ = strconv.parse_int(strings.clone(le_min))
-        fmt.println(le_max, le_min, "wat")
         // delete from map so we can keep finding the remainder
         delete_key(&le_counts, le_max)
         delete_key(&le_counts, le_min)
