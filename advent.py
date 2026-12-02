@@ -8,8 +8,8 @@ import argparse
 
 type Solution = Callable[[TextIO, bool], typing.Any]
 
-SKIP_DAYS : list[int] = [1,2,3,4,5,6, 7, 8, 9, 10, 11, 12]
-STOP_BEFORE = 0
+SKIP_DAYS : list[int] = [2,3,4,5,6, 7, 8, 9, 10, 11, 12]
+STOP_BEFORE = 2
 AOC_YEAR = 2026
 
 def print_day_separator():
