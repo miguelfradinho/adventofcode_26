@@ -3,13 +3,13 @@
 package adventofcode_26
 
 import "core:fmt"
+import "core:slice"
 import "core:strconv"
 import "core:strings"
-
-file_path :: "data/1_example.txt"
+import "core:unicode/utf8"
 
 @(require_results)
-day_2 :: proc(lines_input : []string) -> (int, int)
+day_2 :: proc(lines_input : []string) -> int
 {
     // input is a single line
     input := lines_input[0]
@@ -19,22 +19,20 @@ day_2 :: proc(lines_input : []string) -> (int, int)
     curr_pos : int // starts at 'r'
     total_distance : int
 
-    // pre-emptively for part 2, maybe we're wrong
-    times_looped : int
+    //fmt.println(input)
 
-    for curr_input in input {
+    for curr_input in input
+    {
         curr_distance : int
         // obviously assuming ascci
-        to_check := waypoints_cyclical[curr_pos+1:]
+        to_check := waypoints_cyclical[curr_pos + 1:]
         next_index := strings.index_rune(to_check, curr_input)
 
         //fmt.printfln("%v: curr %v, %v in '%v'? = %v" , waypoints_cyclical, waypoints_cyclical[curr_pos:curr_pos+1], curr_input, to_check, next_index)
 
         // oops, we went over it, so reset
-        if(next_index == -1){
-            // le_loop
-            times_looped = times_looped + 1
-
+        if (next_index == -1)
+        {
             // note: technically assuming we have 1 byte runes (ASCII), but shhh
             curr_distance = len(to_check)
 
@@ -57,7 +55,38 @@ day_2 :: proc(lines_input : []string) -> (int, int)
         total_distance = total_distance + curr_distance
     }
 
-    return total_distance, 0
+    return total_distance
+}
+
+@(require_results)
+day_2_part2 :: proc(lines_input : []string) -> int
+{
+    // input is a single line
+    input := lines_input[0]
+
+    //fmt.println(input, len(input))
+
+    // note to self: don't put any length inside make...
+    // strings.write_rune grows the capacity instead of reusing ig, so this would make our string roughly biggger than it really needs to
+    le_input_sort_builder := strings.builder_make()
+
+    // kek, we prob could parse this way smarter, but we're lazing tbh
+    sorted_waypoints := "rvbgyo"
+
+    for i in sorted_waypoints
+    {
+        le_times := strings.count(input, utf8.runes_to_string({i}))
+        // we _could_ use strings.repeat, but then we'd have to worry about unnecessary allocations
+        // so, just yolo and let optimization passes do their thing ig
+        for _ in 0 ..< le_times
+        {
+            strings.write_rune(&le_input_sort_builder, i)
+        }
+    }
+
+    le_real_input := strings.to_string(le_input_sort_builder)
+
+    return day_2({le_real_input})
 }
 
 main :: proc()
@@ -67,7 +96,8 @@ main :: proc()
     free_all(context.temp_allocator)
     defer delete(lines)
 
-    part_one_answer, part_two_answer := day_2(lines)
+    part_one_answer := day_2(lines)
     fmt.println("Part 1:", part_one_answer)
+    part_two_answer := day_2_part2(lines)
     fmt.println("Part 2:", part_two_answer)
 }
