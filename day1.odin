@@ -59,10 +59,53 @@ when !ODIN_DEBUG
 
 file_path :: "data/1_input.txt"
 
+// D for dictionary, kek
+find_max_by_value :: proc(d : map[string]int) -> (string, int)
+{
+    // Proper way would be to handle the nil values, but let's just be lazy
+    assert(len(d) >= 0)
+    curr_max : string
+    curr_max_count : int
+
+    for i in d {
+        if(d[i] > curr_max_count){
+            curr_max = i
+            curr_max_count = d[i]
+        }
+    }
+    return curr_max, curr_max_count
+}
+
 @(require_results)
 part_one :: proc(lines_input : []string) -> int
 {
-    return 0
+    le_counts := make(map[string]int)
+
+    for i in lines_input {
+        // bless odin 0 initialization
+        le_counts[i] = le_counts[i] + 1
+        curr_count := le_counts[i]
+    }
+
+    most_common_count :: 3
+    top_x : [most_common_count]int
+    for id in 0..<most_common_count {
+        le_max , _ := find_max_by_value(le_counts)
+        // implies allocating the int from the string
+        top_x[id], _ = strconv.parse_int(le_max)
+        // delete from map so we can keep finding the remainder
+        delete_key(&le_counts, le_max)
+    }
+    // We're done with the map, yeet it
+    delete(le_counts)
+
+    // TODO: the loop above is pretty redudant for now, but
+    // we could probably use `simd.reduce_mul_pairs` for the funsies
+    le_result := 1
+    for x in top_x {
+        le_result = le_result * x
+    }
+    return le_result
 }
 
 @(require_results)
@@ -73,7 +116,7 @@ part_two :: proc(lines_input : []string) -> int
 
 main :: proc()
 {
-    lines : []string = read_file_as_lines(file_path)
+    lines, _ := read_file_as_lines(file_path)
     free_all(context.temp_allocator)
     defer delete(lines)
 
