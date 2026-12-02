@@ -125,13 +125,7 @@ part_one_two :: proc(lines_input : []string) -> (int, int)
     return le_max, le_min
 }
 
-@(require_results)
-part_two :: proc(lines_input : []string) -> int
-{
-    return 0
-}
-
-main :: proc()
+main_day_1 :: proc()
 {
     lines, _ := read_file_as_lines(file_path)
     free_all(context.temp_allocator)
