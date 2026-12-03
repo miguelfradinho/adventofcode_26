@@ -3,8 +3,6 @@
 package adventofcode_26
 
 import "core:fmt"
-import "core:slice"
-import "core:strconv"
 import "core:strings"
 import "core:unicode/utf8"
 
