@@ -87,7 +87,7 @@ day_2_part2 :: proc(lines_input : []string) -> int
     return day_2({le_real_input})
 }
 
-main :: proc()
+main_day2 :: proc()
 {
     file_path :: "data/2_input.txt"
     lines, _ := read_file_as_lines(file_path)
