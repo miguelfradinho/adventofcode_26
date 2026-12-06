@@ -67,12 +67,7 @@ read_file_as_lines :: proc(
 INPUT_FOLDER_NAME :: "data"
 CACHE_FOLDER_NAME :: ".aoc_input_cache"
 
-input_file_name :: proc(
-    day : uint,
-    ext := "txt",
-    allocator := context.allocator,
-    loc := #caller_location,
-) -> string
+input_file_name :: proc(day : uint, ext := "txt", allocator := context.allocator, loc := #caller_location) -> string
 {
     return fmt.aprintf("%v_input.%v", day, ext, allocator = allocator)
 }
@@ -81,7 +76,8 @@ input_file_name :: proc(
     Gets the fully-qualified path for the input folder.
     If `base_directory` is not provided, fetches the working_directory
 */
-get_input_folder :: proc(base_directory: string = "", allocator := context.allocator) -> (string) {
+get_input_folder :: proc(base_directory : string = "", allocator := context.allocator) -> string
+{
 
     cwd := base_directory
     if cwd == ""

@@ -4,5 +4,8 @@
     "spaces_around_colons": true,
     "space_single_line_blocks": true,
     "brace_style": "Allman",
-    "tabs": false
+    "tabs": false,
+    "character_width": 120,
+    "inline_single_stmt_case": true,
+    "sort_imports": true
 }

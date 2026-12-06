@@ -44,14 +44,10 @@ get_aoc_now :: proc() -> datetime.DateTime
         // Probably _might_ occur until Odin 2027
         panic("For whatever reason, could not correct to EST timezone")
     }
-    assert(
-        aoc_now.year >= AOC_START_YEAR,
-        "If this fails, you're time travelling, so is it even relevant?",
-    )
+    assert(aoc_now.year >= AOC_START_YEAR, "If this fails, you're time travelling, so is it even relevant?")
 
     return aoc_now
 }
-
 
 /*
     Returns a valid Advent of Code day (from 2025 onwards, there's only 12 days)
@@ -78,13 +74,7 @@ get_advent_day :: proc(aoc_now : datetime.DateTime, day : int) -> (_day : int, o
     // day was provided, so no assumptions, just validate
     if day < 1 || day > int(last_day)
     {
-        fmt.eprintf(
-            "%v is not a valid day! Advent of Code %v only runs from %v to %v",
-            day,
-            aoc_year,
-            1,
-            last_day,
-        )
+        fmt.eprintf("%v is not a valid day! Advent of Code %v only runs from %v to %v", day, aoc_year, 1, last_day)
         return 0, false
     }
     return day, true
@@ -97,12 +87,11 @@ get_advent_day :: proc(aoc_now : datetime.DateTime, day : int) -> (_day : int, o
 */
 get_advent_year :: proc(aoc_now : datetime.DateTime, year : int) -> (_year : int, ok : bool)
 {
-    latest_year := int(aoc_now.year)
+    // If it's december, then we're in the latest edition
+    is_current := aoc_now.month == i8(time.Month.December)
+    aoc_year := is_current ? aoc_now.year : aoc_now.year - 1
 
-    // If it's currently december, then we're in the right year
-    // otherwise just use the previous year
-    latest_year = latest_year - (aoc_now.month == i8(time.Month.December) ? 0 : 1)
-
+    latest_year := int(aoc_year)
     // year was not provided
     if year == 0
     {
@@ -112,11 +101,7 @@ get_advent_year :: proc(aoc_now : datetime.DateTime, year : int) -> (_year : int
     // Year was provided, so no assumptions, just validation
     if year < AOC_START_YEAR || year > latest_year
     {
-        fmt.eprintf(
-            "%v is not a valid year! Advent of Code last edition was %v",
-            year,
-            latest_year,
-        )
+        fmt.eprintf("%v is not a valid year! Advent of Code's last edition was %v", year, latest_year)
         return 0, false
     }
 
