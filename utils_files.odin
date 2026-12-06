@@ -7,10 +7,6 @@ import "core:os"
 import "core:strings"
 import "vendor:curl"
 
-Error :: enum
-{
-    Runtime_Error = 0, // Generic thing
-}
 
 UtilsError :: union #shared_nil
 {
@@ -71,26 +67,65 @@ read_file_as_lines :: proc(
 INPUT_FOLDER_NAME :: "data"
 CACHE_FOLDER_NAME :: ".aoc_input_cache"
 
+input_file_name :: proc(
+    day : uint,
+    ext := "txt",
+    allocator := context.allocator,
+    loc := #caller_location,
+) -> string
+{
+    return fmt.aprintf("%v_input.%v", day, ext, allocator = allocator)
+}
+
+/*
+    Gets the fully-qualified path for the input folder.
+    If `base_directory` is not provided, fetches the working_directory
+*/
+get_input_folder :: proc(base_directory: string = "", allocator := context.allocator) -> (string) {
+
+    cwd := base_directory
+    if cwd == ""
+    {
+        cwd, _ = os.get_working_directory(context.temp_allocator)
+    }
+
+    path, _ := os.join_path({cwd, INPUT_FOLDER_NAME}, allocator = context.allocator)
+    return path
+}
 
 @(require_results)
-get_input_file :: proc(day : uint, year : uint, session_cookie : string, allocator := context.allocator, loc := #caller_location) -> (file: ^os.File, file_err : UtilsError)
+get_input_file :: proc(
+    day : uint,
+    year : uint,
+    session_cookie : string,
+    allocator := context.allocator,
+    loc := #caller_location,
+) -> (
+    file : ^os.File,
+    file_err : UtilsError,
+)
 {
-    temp_allocator := context.temp_allocator
-    cwd, _ := os.get_working_directory(temp_allocator)
-
-    input_name := fmt.tprintf("%v_%v_input.txt", day, year)
-    input_path, _ := os.join_path(  {cwd, INPUT_FOLDER_NAME, input_name}, temp_allocator)
+    input_name := input_file_name(day = day, allocator = context.temp_allocator)
+    input_path, _ := os.join_path({get_input_folder(), input_name}, allocator = context.temp_allocator)
 
     // if it exists, easy peasy, just open it and return to the caller
-    if os.exists(input_path) {
+    if os.exists(input_path)
+    {
         f := os.open(input_path) or_return
         return f, nil
     }
 
     // It doesn't exist, so we need to create a new file and store it
     f := os.create(input_path) or_return
-    input_text, download_err := download_input(day, year, session_cookie = session_cookie, allocator = allocator, loc = loc)
-    if download_err != nil {
+    input_text, download_err := download_input(
+        day,
+        year,
+        session_cookie = session_cookie,
+        allocator = allocator,
+        loc = loc,
+    )
+    if download_err != nil
+    {
         return nil, download_err
     }
 
@@ -100,7 +135,6 @@ get_input_file :: proc(day : uint, year : uint, session_cookie : string, allocat
     os.seek(f, 0, .Start)
     return f, nil
 }
-
 
 /*
 Downloads the input for Advent of Code & caches the download separately from the data folder.
@@ -153,7 +187,8 @@ download_input :: proc(
         }
     }
 
-    cached_file_name := fmt.tprintf("%v_%v_input.cache", year, day)
+    cached_file_name := fmt.aprintf("%v_%v_input.cache", year, day, allocator = allocator)
+
     cached_file_path, __ := os.join_path({cache_folder, cached_file_name}, temp_allocator)
 
     // Checking if we have it cached and return it
