@@ -71,6 +71,37 @@ read_file_as_lines :: proc(
 INPUT_FOLDER_NAME :: "data"
 CACHE_FOLDER_NAME :: ".aoc_input_cache"
 
+
+@(require_results)
+get_input_file :: proc(day : uint, year : uint, session_cookie : string, allocator := context.allocator, loc := #caller_location) -> (file: ^os.File, file_err : UtilsError)
+{
+    temp_allocator := context.temp_allocator
+    cwd, _ := os.get_working_directory(temp_allocator)
+
+    input_name := fmt.tprintf("%v_%v_input.txt", day, year)
+    input_path, _ := os.join_path(  {cwd, INPUT_FOLDER_NAME, input_name}, temp_allocator)
+
+    // if it exists, easy peasy, just open it and return to the caller
+    if os.exists(input_path) {
+        f := os.open(input_path) or_return
+        return f, nil
+    }
+
+    // It doesn't exist, so we need to create a new file and store it
+    f := os.create(input_path) or_return
+    input_text, download_err := download_input(day, year, session_cookie = session_cookie, allocator = allocator, loc = loc)
+    if download_err != nil {
+        return nil, download_err
+    }
+
+    os.write_string(f, input_text)
+    os.flush(f)
+    // reset the pointer, so we can read it
+    os.seek(f, 0, .Start)
+    return f, nil
+}
+
+
 /*
 Downloads the input for Advent of Code & caches the download separately from the data folder.
 
@@ -100,7 +131,6 @@ download_input :: proc(
     temp_allocator := context.temp_allocator
     log_template_prefix := fmt.tprintf("%v - %v -", year, day)
 
-    // hope for the best
     cwd, cwd_err := os.get_working_directory(temp_allocator)
     if cwd_err != nil
     {
