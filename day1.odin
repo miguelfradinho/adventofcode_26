@@ -8,57 +8,6 @@ import "core:os"
 import "core:strconv"
 import "core:strings"
 
-when ODIN_DEBUG
-{
-    track : mem.Tracking_Allocator
-
-    @(init)
-    startup :: proc "contextless" ()
-    {
-        context = runtime.default_context()
-        mem.tracking_allocator_init(&track, context.allocator)
-        //track.bad_free_callback = mem.tracking_allocator_bad_free_callback_add_to_array
-        context.allocator = mem.tracking_allocator(&track)
-    }
-
-    @(fini)
-    shutdown :: proc "contextless" ()
-    {
-        context = runtime.default_context()
-        if len(track.allocation_map) > 0
-        {
-            fmt.eprintf("=== %v allocations not freed: ===\n", len(track.allocation_map))
-            total_size : int
-            for _, entry in track.allocation_map
-            {
-                total_size += entry.size
-                //fmt.eprintf("- %v bytes @ %v\n", entry.size, entry.location)
-            }
-            fmt.eprintf("%M bytes", total_size)
-        }
-        if len(track.bad_free_array) > 0
-        {
-            fmt.eprintf("=== %v incorrect frees (no allocation): ===\n", len(track.bad_free_array))
-            for entry in track.bad_free_array
-            {
-                fmt.eprintf("- %p @ %v\n", entry.memory, entry.location)
-            }
-        }
-        mem.tracking_allocator_destroy(&track)
-    }
-    //#+vet !unused-imports
-}
-
-// Allowing -vet to run with unused imports, but removing debug-only ones
-when !ODIN_DEBUG
-{
-    //
-    _ :: runtime
-    _ :: mem
-}
-
-file_path :: "data/1_example.txt"
-
 // D for dictionary, kek
 find_max_min_by_value :: proc(d : map[string]int) -> (string, string)
 {
@@ -85,7 +34,8 @@ find_max_min_by_value :: proc(d : map[string]int) -> (string, string)
 }
 
 @(require_results)
-part_one_two :: proc(lines_input : []string) -> (int, int)
+@(private="file")
+solution_26_day_1_both_parts :: proc(lines_input : []string) -> (int, int)
 {
     le_counts := make(map[string]int)
 
@@ -125,13 +75,9 @@ part_one_two :: proc(lines_input : []string) -> (int, int)
     return le_max, le_min
 }
 
-main_day_1 :: proc()
+solution_26_day_1 :: proc(lines : []string, allocator : runtime.Allocator)
 {
-    lines, _ := read_file_as_lines(file_path)
-    free_all(context.temp_allocator)
-    defer delete(lines)
-
-    part_one_answer, part_two_answer := part_one_two(lines)
+    part_one_answer, part_two_answer := solution_26_day_1_both_parts(lines)
     fmt.println("Part 1:", part_one_answer)
     fmt.println("Part 2:", part_two_answer)
 }

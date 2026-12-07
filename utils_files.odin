@@ -7,6 +7,10 @@ import "core:os"
 import "core:strings"
 import "vendor:curl"
 
+Error :: enum
+{
+    Runtime_Error = 0, // Generic thing, unspecified
+}
 
 UtilsError :: union #shared_nil
 {
@@ -14,9 +18,16 @@ UtilsError :: union #shared_nil
     os.Error,
 }
 
+read_file_as_lines :: proc
+{
+    read_lines_from_filename,
+    read_lines_from_file,
+}
+
+@(private = "file")
 @(require_results)
-read_file_as_lines :: proc(
-    file : string,
+read_lines_from_filename :: proc(
+    file_name : string,
     allocator := context.allocator,
     loc := #caller_location, // To help with tracking potential missing de-allocations
 ) -> (
@@ -32,10 +43,10 @@ read_file_as_lines :: proc(
     // If we used `context.allocator` instead of the `temp_allocator`
     //We'd be propagating both the pointers and the data, rather than only the lines we want
     // into the global program, which would make this procedure less "self-contained"
-    f, f_err = os.read_entire_file(file, context.temp_allocator, loc = loc)
+    f, f_err = os.read_entire_file(file_name, context.temp_allocator, loc = loc)
     if f_err != nil
     {
-        log.errorf("Could not find file '%v' due to error '%v'", file, f_err)
+        log.errorf("Could not find file '%v' due to error '%v'", file_name, f_err)
         return nil, f_err
     }
 
@@ -64,10 +75,44 @@ read_file_as_lines :: proc(
     return file_lines, os.ERROR_NONE
 }
 
+@(require_results)
+read_lines_from_file :: proc(
+    file : ^os.File,
+    allocator := context.allocator,
+    loc := #caller_location,
+) -> (
+    data : []string,
+    err : os.Error,
+)
+{
+    f : []byte
+    f_err : os.Error
+
+    f, f_err = os.read_entire_file_from_file(file, context.temp_allocator, loc = loc)
+    if f_err != nil
+    {
+        log.errorf("Unable to read '%v' due to error '%v'", file, f_err)
+        return nil, f_err
+    }
+
+    // Transmute []u8 -> string is an alias
+    f_data := transmute(string) f
+    // Doing split_lines over the cloned data ensures the caller is still in control of the allocations
+
+    file_lines, _ := strings.split_lines(
+        s = strings.clone(f_data, allocator = allocator, loc = loc),
+        allocator = allocator,
+        loc = loc,
+    )
+
+    return file_lines, os.ERROR_NONE
+}
+
+
 INPUT_FOLDER_NAME :: "data"
 CACHE_FOLDER_NAME :: ".aoc_input_cache"
 
-input_file_name :: proc(day : uint, ext := "txt", allocator := context.allocator, loc := #caller_location) -> string
+input_file_name :: proc(day : int, ext := "txt", allocator := context.allocator, loc := #caller_location) -> string
 {
     return fmt.aprintf("%v_input.%v", day, ext, allocator = allocator)
 }
@@ -91,8 +136,8 @@ get_input_folder :: proc(base_directory : string = "", allocator := context.allo
 
 @(require_results)
 get_input_file :: proc(
-    day : uint,
-    year : uint,
+    day : int,
+    year : int,
     session_cookie : string,
     allocator := context.allocator,
     loc := #caller_location,
@@ -107,6 +152,7 @@ get_input_file :: proc(
     // if it exists, easy peasy, just open it and return to the caller
     if os.exists(input_path)
     {
+        log.infof("Loading %v", input_name)
         f := os.open(input_path) or_return
         return f, nil
     }
@@ -145,8 +191,8 @@ Returns the response's `content` as-is (without any trimming done)
 */
 @(require_results)
 download_input :: proc(
-    day : uint,
-    year : uint,
+    day : int,
+    year : int,
     session_cookie : string,
     use_cache : bool = true,
     allocator := context.allocator,

@@ -1,17 +1,61 @@
 package adventofcode_26
 
+import "base:runtime"
 import "core:flags"
 import "core:fmt"
 import "core:log"
+import "core:mem"
 import "core:os"
+import "core:strings"
 import "core:time"
-import "core:time/datetime"
-import "core:time/timezone"
 
-Error :: enum
+when ODIN_DEBUG
 {
-    Runtime_Error = 0, // Generic thing, unspecified
-    Argument_Error, // Incorrect argument passed
+    track : mem.Tracking_Allocator
+
+    @(init)
+    startup :: proc "contextless" ()
+    {
+        context = runtime.default_context()
+        mem.tracking_allocator_init(&track, context.allocator)
+        track.bad_free_callback = mem.tracking_allocator_bad_free_callback_add_to_array
+        context.allocator = mem.tracking_allocator(&track)
+        fmt.println("Initialized Tracking Allocator")
+    }
+
+    @(fini)
+    shutdown :: proc "contextless" ()
+    {
+        context = runtime.default_context()
+        if len(track.allocation_map) > 0
+        {
+            fmt.eprintf("=== %v allocations not freed: ===\n", len(track.allocation_map))
+            total_size : int
+            for _, entry in track.allocation_map
+            {
+                total_size += entry.size
+                //fmt.eprintf("- %v bytes @ %v\n", entry.size, entry.location)
+            }
+            fmt.eprintf("%M bytes", total_size)
+        }
+        if len(track.bad_free_array) > 0
+        {
+            fmt.eprintf("=== %v incorrect frees (no allocation): ===\n", len(track.bad_free_array))
+            for entry in track.bad_free_array
+            {
+                fmt.eprintf("- %p @ %v\n", entry.memory, entry.location)
+            }
+        }
+        mem.tracking_allocator_destroy(&track)
+    }
+}
+
+// Allowing -vet to run with unused imports, but removing debug-only ones
+when !ODIN_DEBUG
+{
+    //
+    _ :: runtime
+    _ :: mem
 }
 
 ArgumentParser :: struct
@@ -24,97 +68,14 @@ ArgumentParser :: struct
     setup : bool `usage:"WIP - Setup stuff"`,
 }
 
-AOC_START_YEAR :: 2015
-
-get_aoc_now :: proc() -> datetime.DateTime
-{
-    // now is already in UTC
-    now, now_ok := time.time_to_datetime(time.now())
-    if !now_ok
-    {
-        // Idk man, what are the odds?
-        panic("For whatever reason, unable to get current time. Oopsie daisy")
-    }
-    // AoC days are released UTC-5, so correct to the timezone
-    est_timezone, _ := timezone.region_load("EST", context.temp_allocator)
-
-    aoc_now, aoc_err := timezone.datetime_to_tz(now, est_timezone)
-    if !aoc_err
-    {
-        // Probably _might_ occur until Odin 2027
-        panic("For whatever reason, could not correct to EST timezone")
-    }
-    assert(aoc_now.year >= AOC_START_YEAR, "If this fails, you're time travelling, so is it even relevant?")
-
-    return aoc_now
-}
-
-/*
-    Returns a valid Advent of Code day (from 2025 onwards, there's only 12 days)
-
-    If not provided, will default to latest day (if current AoC), or the 1st day of last year
-*/
-get_advent_day :: proc(aoc_now : datetime.DateTime, day : int) -> (_day : int, ok : bool)
-{
-    // If it's december, then we're in the latest edition
-    is_current := aoc_now.month == i8(time.Month.December)
-    aoc_year := is_current ? aoc_now.year : aoc_now.year - 1
-
-    // from 2025 onwards is only 12 days
-    last_day : i8 = aoc_now.year >= 2025 ? 12 : 25
-
-    latest_day : i8 = is_current && aoc_now.day <= last_day ? aoc_now.day : 1
-
-    // day was not provided
-    if day == 0
-    {
-        return int(latest_day), true
-    }
-
-    // day was provided, so no assumptions, just validate
-    if day < 1 || day > int(last_day)
-    {
-        fmt.eprintf("%v is not a valid day! Advent of Code %v only runs from %v to %v", day, aoc_year, 1, last_day)
-        return 0, false
-    }
-    return day, true
-}
-
-/*
-    Returns a valid Advent of Code year (from 2015 onwards).
-
-    If year not provided, defaults to the latest year (either current or last year)
-*/
-get_advent_year :: proc(aoc_now : datetime.DateTime, year : int) -> (_year : int, ok : bool)
-{
-    // If it's december, then we're in the latest edition
-    is_current := aoc_now.month == i8(time.Month.December)
-    aoc_year := is_current ? aoc_now.year : aoc_now.year - 1
-
-    latest_year := int(aoc_year)
-    // year was not provided
-    if year == 0
-    {
-        return latest_year, true
-    }
-
-    // Year was provided, so no assumptions, just validation
-    if year < AOC_START_YEAR || year > latest_year
-    {
-        fmt.eprintf("%v is not a valid year! Advent of Code's last edition was %v", year, latest_year)
-        return 0, false
-    }
-
-    return year, true
-}
-
 main :: proc()
 {
-    //context.logger = log.create_console_logger()
-
+    context.logger = log.create_console_logger()
     args : ArgumentParser
     color_palette := flags.DEFAULT_COLOR_PALETTE
     flags.parse_or_exit(&args, os.args, style = .Unix, palette = color_palette)
+
+    // TODO: setup directories (including cache)
 
     aoc_session := os.get_env("AOC_COOKIE", context.allocator)
     if aoc_session == ""
@@ -133,17 +94,50 @@ main :: proc()
         return
     }
 
-    fmt.printfln("Advent of Code - %v", year)
+    // TODO: Make it properly support other years
+    if year != 2026 do year = 2026
 
+    fmt.printfln("Advent of Code - %v", year)
     // TODO: print headers
 
 
-    // TODO: setup directories (including cache)
+    // TODO: Maybe make this enumerated arrays so we can initialize them inline?
+    // It'd cost some extra byte with the enum, but it'd definitely be cleaner
+    solutions_26 : map[int]proc(_ : []string, _ : runtime.Allocator)
+    solutions_26[1] = solution_26_day_1
+    solutions_26[2] = solution_26_day_2
+    solutions_26[3] = solution_26_day_3
+    defer delete(solutions_26)
 
-    //input_file, _ := get_input_file(args.day, args.year, aoc_session)
+    solutions :  map[int]proc(_ : []string, _ : runtime.Allocator)
 
-    //content, __ := os.read_entire_file_from_file(input_file, allocator = context.allocator)
+    switch year
+    {
+        case 2026: solutions = solutions_26
+        case:
+            fmt.eprintln("Year not implemented!")
+            return
+    }
 
-    //fmt.println(content)
-    //content, err := download_input(day = args.day, year = args.year, session_cookie = aoc_session)
+    // Downloading the session helps us pre-fetch
+    // Though ideally, we'd be able to download only as needed ig
+    input_file, _ := get_input_file(day, year, session_cookie = aoc_session)
+
+    if !(day in solutions) {
+        fmt.eprintfln("Solution for Day %v %v is not implemented!", day, year)
+        return
+    }
+
+    curr_sol := solutions[day]
+
+    lines, _ := read_file_as_lines(input_file)
+    free_all(context.temp_allocator)
+    defer delete(lines)
+
+    stopwatch : time.Stopwatch
+
+    time.stopwatch_start(&stopwatch)
+    curr_sol(lines, context.allocator)
+    time.stopwatch_stop(&stopwatch)
+    fmt.printfln("Time taken: %v", time.stopwatch_duration(stopwatch))
 }

@@ -1,0 +1,90 @@
+package adventofcode_26
+
+import "core:fmt"
+import "core:time"
+import "core:time/datetime"
+import "core:time/timezone"
+
+AOC_START_YEAR :: 2015
+
+get_aoc_now :: proc() -> datetime.DateTime
+{
+    // now is already in UTC
+    now, now_ok := time.time_to_datetime(time.now())
+    if !now_ok
+    {
+        // Idk man, what are the odds?
+        panic("For whatever reason, unable to get current time. Oopsie daisy")
+    }
+    // AoC days are released UTC-5, so correct to the timezone
+    est_timezone, _ := timezone.region_load("EST", context.temp_allocator)
+
+    aoc_now, aoc_err := timezone.datetime_to_tz(now, est_timezone)
+    if !aoc_err
+    {
+        // Probably _might_ occur until Odin 2027
+        panic("For whatever reason, could not correct to EST timezone")
+    }
+    assert(aoc_now.year >= AOC_START_YEAR, "If this fails, you're time travelling, so is it even relevant?")
+
+    return aoc_now
+}
+
+/*
+    Returns a valid Advent of Code day (from 2025 onwards, there's only 12 days)
+
+    If not provided, will default to latest day (if current AoC), or the 1st day of last year
+*/
+get_advent_day :: proc(aoc_now : datetime.DateTime, day : int) -> (_day : int, ok : bool)
+{
+    // If it's december, then we're in the latest edition
+    is_current := aoc_now.month == i8(time.Month.December)
+    aoc_year := is_current ? aoc_now.year : aoc_now.year - 1
+
+    // from 2025 onwards is only 12 days
+    last_day : i8 = aoc_now.year >= 2025 ? 12 : 25
+
+    latest_day : i8 = is_current && aoc_now.day <= last_day ? aoc_now.day : 1
+
+    // day was not provided
+    if day == 0
+    {
+        return int(latest_day), true
+    }
+
+    // day was provided, so no assumptions, just validate
+    if day < 1 || day > int(last_day)
+    {
+        fmt.eprintf("%v is not a valid day! Advent of Code %v only runs from %v to %v", day, aoc_year, 1, last_day)
+        return 0, false
+    }
+    return day, true
+}
+
+/*
+    Returns a valid Advent of Code year (from 2015 onwards).
+
+    If year not provided, defaults to the latest year (either current or last year)
+*/
+get_advent_year :: proc(aoc_now : datetime.DateTime, year : int) -> (_year : int, ok : bool)
+{
+    // If it's december, then we're in the latest edition
+    is_current := aoc_now.month == i8(time.Month.December)
+    aoc_year := is_current ? aoc_now.year : aoc_now.year - 1
+
+    latest_year := int(aoc_year)
+    // year was not provided
+    if year == 0
+    {
+        return latest_year, true
+    }
+
+    // Year was provided, so no assumptions, just validation
+    if year < AOC_START_YEAR || year > latest_year
+    {
+        fmt.eprintf("%v is not a valid year! Advent of Code's last edition was %v", year, latest_year)
+        return 0, false
+    }
+
+    return year, true
+}

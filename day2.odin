@@ -5,9 +5,11 @@ package adventofcode_26
 import "core:fmt"
 import "core:strings"
 import "core:unicode/utf8"
+import "base:runtime"
 
 @(require_results)
-day_2 :: proc(lines_input : []string) -> int
+@(private="file")
+solution_26_day_2_part1 :: proc(lines_input : []string) -> int
 {
     // input is a single line
     input := lines_input[0]
@@ -57,7 +59,8 @@ day_2 :: proc(lines_input : []string) -> int
 }
 
 @(require_results)
-day_2_part2 :: proc(lines_input : []string) -> int
+@(private="file")
+solution_26_day_2_part2 :: proc(lines_input : []string) -> int
 {
     // input is a single line
     input := lines_input[0]
@@ -84,18 +87,13 @@ day_2_part2 :: proc(lines_input : []string) -> int
 
     le_real_input := strings.to_string(le_input_sort_builder)
 
-    return day_2({le_real_input})
+    return solution_26_day_2_part1({le_real_input})
 }
 
-main_day2 :: proc()
+solution_26_day_2 :: proc(lines : []string, allocator : runtime.Allocator)
 {
-    file_path :: "data/2_input.txt"
-    lines, _ := read_file_as_lines(file_path)
-    free_all(context.temp_allocator)
-    defer delete(lines)
-
-    part_one_answer := day_2(lines)
+    part_one_answer := solution_26_day_2_part1(lines)
     fmt.println("Part 1:", part_one_answer)
-    part_two_answer := day_2_part2(lines)
+    part_two_answer := solution_26_day_2_part2(lines)
     fmt.println("Part 2:", part_two_answer)
 }
