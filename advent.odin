@@ -4,58 +4,17 @@ import "base:runtime"
 import "core:flags"
 import "core:fmt"
 import "core:log"
-import "core:mem"
 import "core:os"
 import "core:strings"
 import "core:time"
-
-when ODIN_DEBUG
-{
-    track : mem.Tracking_Allocator
-
-    @(init)
-    startup :: proc "contextless" ()
-    {
-        context = runtime.default_context()
-        mem.tracking_allocator_init(&track, context.allocator)
-        track.bad_free_callback = mem.tracking_allocator_bad_free_callback_add_to_array
-        context.allocator = mem.tracking_allocator(&track)
-        fmt.println("Initialized Tracking Allocator")
-    }
-
-    @(fini)
-    shutdown :: proc "contextless" ()
-    {
-        context = runtime.default_context()
-        if len(track.allocation_map) > 0
-        {
-            fmt.eprintf("=== %v allocations not freed: ===\n", len(track.allocation_map))
-            total_size : int
-            for _, entry in track.allocation_map
-            {
-                total_size += entry.size
-                //fmt.eprintf("- %v bytes @ %v\n", entry.size, entry.location)
-            }
-            fmt.eprintf("%M bytes", total_size)
-        }
-        if len(track.bad_free_array) > 0
-        {
-            fmt.eprintf("=== %v incorrect frees (no allocation): ===\n", len(track.bad_free_array))
-            for entry in track.bad_free_array
-            {
-                fmt.eprintf("- %p @ %v\n", entry.memory, entry.location)
-            }
-        }
-        mem.tracking_allocator_destroy(&track)
-    }
-}
+import "core:debug/trace"
 
 // Allowing -vet to run with unused imports, but removing debug-only ones
 when !ODIN_DEBUG
 {
     //
     _ :: runtime
-    _ :: mem
+    _ :: trace
 }
 
 ArgumentParser :: struct
@@ -70,7 +29,19 @@ ArgumentParser :: struct
 
 main :: proc()
 {
+    when ODIN_DEBUG
+    {
+        track : trace.Tracking_Allocator
+        trace.tracking_allocator_init(&track, context.allocator)
+        context.allocator = trace.tracking_allocator(&track)
+
+        defer trace.tracking_allocator_destroy(&track)
+        defer trace.tracking_allocator_print_results(&track)
+    }
+
     context.logger = log.create_console_logger()
+    defer log.destroy_console_logger(context.logger)
+
     args : ArgumentParser
     color_palette := flags.DEFAULT_COLOR_PALETTE
     flags.parse_or_exit(&args, os.args, style = .Unix, palette = color_palette)
@@ -98,6 +69,10 @@ main :: proc()
     if year != 2026 do year = 2026
 
     fmt.printfln("Advent of Code - %v", year)
+
+    when ODIN_DEBUG {
+        fmt.printfln("Total memory allocated - Argument Parsing: {:#.3M}", track.total_memory_allocated)
+    }
     // TODO: print headers
 
 
@@ -122,22 +97,47 @@ main :: proc()
     // Downloading the session helps us pre-fetch
     // Though ideally, we'd be able to download only as needed ig
     input_file, _ := get_input_file(day, year, session_cookie = aoc_session)
+    delete(aoc_session)
 
     if !(day in solutions) {
         fmt.eprintfln("Solution for Day %v %v is not implemented!", day, year)
         return
     }
 
+    when ODIN_DEBUG {
+        fmt.printfln("Total memory allocated - After getting input: {:#.3M}", track.total_memory_allocated)
+    }
+
     curr_sol := solutions[day]
 
-    lines, _ := read_file_as_lines(input_file)
+    lines, _ := read_file_as_lines(input_file,  allocator = context.allocator)
+
+    when ODIN_DEBUG {
+        fmt.printfln("Total memory allocated - After parsing input: {:#.8M}", track.total_memory_allocated)
+    }
+
+    // Close the file since we'll no longer need it
+    os.close(input_file)
+
+    // Clean up any previous allocations
     free_all(context.temp_allocator)
+
+    // Note: Despite us returning a slice, the backing data is _still allocated
+    // We could use arenas from the get go, but since we're working with strings, it's easier to just do this
     defer delete(lines)
+    defer delete(lines[0]) // runs before the delete(slice)
+
+    when ODIN_DEBUG {
+        fmt.printfln("Total memory allocated - Before solution: {:#.8M}", track.total_memory_allocated)
+    }
 
     stopwatch : time.Stopwatch
-
     time.stopwatch_start(&stopwatch)
     curr_sol(lines, context.allocator)
     time.stopwatch_stop(&stopwatch)
     fmt.printfln("Time taken: %v", time.stopwatch_duration(stopwatch))
+
+    when ODIN_DEBUG {
+        fmt.printfln("Total memory allocated - After solution: {:#.8M}", track.total_memory_allocated)
+    }
 }

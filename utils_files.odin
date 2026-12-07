@@ -24,7 +24,6 @@ read_file_as_lines :: proc
     read_lines_from_file,
 }
 
-@(private = "file")
 @(require_results)
 read_lines_from_filename :: proc(
     file_name : string,
@@ -112,7 +111,7 @@ read_lines_from_file :: proc(
 INPUT_FOLDER_NAME :: "data"
 CACHE_FOLDER_NAME :: ".aoc_input_cache"
 
-input_file_name :: proc(day : int, ext := "txt", allocator := context.allocator, loc := #caller_location) -> string
+input_file_name :: proc(day : int, ext := "txt", allocator : runtime.Allocator, loc := #caller_location) -> string
 {
     return fmt.aprintf("%v_input.%v", day, ext, allocator = allocator)
 }
@@ -121,16 +120,15 @@ input_file_name :: proc(day : int, ext := "txt", allocator := context.allocator,
     Gets the fully-qualified path for the input folder.
     If `base_directory` is not provided, fetches the working_directory
 */
-get_input_folder :: proc(base_directory : string = "", allocator := context.allocator) -> string
+get_input_folder :: proc(base_directory : string = "", allocator : runtime.Allocator) -> string
 {
-
     cwd := base_directory
     if cwd == ""
     {
-        cwd, _ = os.get_working_directory(context.temp_allocator)
+        cwd, _ = os.get_working_directory(allocator)
     }
 
-    path, _ := os.join_path({cwd, INPUT_FOLDER_NAME}, allocator = context.allocator)
+    path, _ := os.join_path({cwd, INPUT_FOLDER_NAME}, allocator = allocator)
     return path
 }
 
@@ -146,8 +144,9 @@ get_input_file :: proc(
     file_err : UtilsError,
 )
 {
-    input_name := input_file_name(day = day, allocator = context.temp_allocator)
-    input_path, _ := os.join_path({get_input_folder(), input_name}, allocator = context.temp_allocator)
+    temp_allocator := context.temp_allocator
+    input_name := input_file_name(day = day, allocator = temp_allocator)
+    input_path, _ := os.join_path({get_input_folder(allocator = temp_allocator), input_name}, allocator = temp_allocator)
 
     // if it exists, easy peasy, just open it and return to the caller
     if os.exists(input_path)

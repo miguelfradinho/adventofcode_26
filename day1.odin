@@ -35,12 +35,17 @@ find_max_min_by_value :: proc(d : map[string]int) -> (string, string)
 
 @(require_results)
 @(private="file")
-solution_26_day_1_both_parts :: proc(lines_input : []string) -> (int, int)
+solution_26_day_1_both_parts :: proc(lines_input : []string, allocator: runtime.Allocator) -> (int, int)
 {
-    le_counts := make(map[string]int)
-
+    /*
+        Note: Over provision the map since we _don't know_ beforehand the actual size, to ensure we don't trigger re-sizes
+        On default optimization level (non-debug), this reduces time from 500-800us to 500-600us
+    */
+    // Allocate using the provided allocator so we can more accurately measure the allocations
+    // (otherwise, if everything happens on the temp_allocator, we aren't actually tracking it)
+    le_counts := make(map[string]int, capacity = len(lines_input),allocator = allocator)
     for i in lines_input {
-        // pain and suffering
+        // pain and suffering, sanity check for any stray lines
         if i == "" {
             continue
         }
@@ -55,12 +60,13 @@ solution_26_day_1_both_parts :: proc(lines_input : []string) -> (int, int)
     for id in 0..<most_common_count {
         le_max , le_min := find_max_min_by_value(le_counts)
         // implies allocating the int from the string
-        top_x[id], _ = strconv.parse_int(strings.clone(le_max))
-        bot_x[id], _ = strconv.parse_int(strings.clone(le_min))
+        top_x[id], _ = strconv.parse_int(strings.clone(le_max, context.temp_allocator))
+        bot_x[id], _ = strconv.parse_int(strings.clone(le_min, context.temp_allocator))
         // delete from map so we can keep finding the remainder
         delete_key(&le_counts, le_max)
         delete_key(&le_counts, le_min)
     }
+    free_all(context.temp_allocator)
     // We're done with the map, yeet it
     delete(le_counts)
 
@@ -77,7 +83,7 @@ solution_26_day_1_both_parts :: proc(lines_input : []string) -> (int, int)
 
 solution_26_day_1 :: proc(lines : []string, allocator : runtime.Allocator)
 {
-    part_one_answer, part_two_answer := solution_26_day_1_both_parts(lines)
+    part_one_answer, part_two_answer := solution_26_day_1_both_parts(lines, allocator)
     fmt.println("Part 1:", part_one_answer)
     fmt.println("Part 2:", part_two_answer)
 }
