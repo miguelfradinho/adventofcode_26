@@ -646,8 +646,15 @@ FodyWeavers.xsd
 *.msm
 *.msp
 
+# Mac OS
+.DS_Store
+
+# Odin debug info for current project
+*.dsYM
+
 # ignoring the inputs
 data/**_input**
-data/**_example**
+test/**_example**
+
 # ignoring the cached inputs
 .aoc_input_cache/*
